@@ -41,13 +41,13 @@ const SCENES = {
     steps: [{ kind: 'ability', abilityId: 'lightning', target: { x: 5, y: 4 } }], cam: { x: 5.2, z: 4.9, r: 5.1, yaw: 58, pitch: 12 } },
   sun: { g: 'video', name: 'Чёрное солнце', note: '14–28 с: медленный подъём от арены к небу', len: 13000,
     layout: { hero: { x: 5, y: 8 }, foes: [{ x: 5, y: 2 }], objects: [] }, steps: [],
-    fly: [{ at: 0, x: 5.5, y: 1.2, z: 6, r: 9, yaw: 10, pitch: 10 }, { at: 12, x: 5.5, y: 5.2, z: 5, r: 10, yaw: -20, pitch: -19 }, { at: 100, x: 5.5, y: 5.2, z: 5, r: 10, yaw: -20, pitch: -19 }] },
+    fly: [{ at: 0, x: 5.5, y: 1.2, z: 6, r: 9, yaw: 10, pitch: 10 }, { at: 3, x: 5.5, y: 2.6, z: 5.8, r: 10, yaw: -6, pitch: 4 }, { at: 11.5, x: 5.5, y: 15, z: 5.5, r: 11, yaw: -20, pitch: -8 }, { at: 200, x: 5.5, y: 15, z: 5.5, r: 11, yaw: -20, pitch: -8 }] },
   champion: { g: 'video', name: 'Выход чемпиона', note: '4–14 с: облёт и поклон Аксиона; запись идёт с загрузки', len: 11000, live: 'boss' },
   village: { g: 'dtf', name: 'Две армии у деревни', note: 'ГИФКА 2: бой, в котором все солдаты ходят сами', len: 16000, tale: 'tale_great_battle', auto: true,
     fly: [{ at: 0, x: 8, y: 0.8, z: 6.5, r: 13, yaw: 25, pitch: 26 }, { at: 16, x: 8, y: 0.8, z: 6.5, r: 11, yaw: 70, pitch: 22 }, { at: 200, x: 8, y: 0.8, z: 6.5, r: 11, yaw: 70, pitch: 22 }] },
   powder_top: { g: 'dtf', name: 'Пинок в порох, вид 3/4', note: 'ГИФКА 1: видно клетки и расстановку', len: 4000, same: 'powder', cam: { x: 5, z: 5, r: 8, yaw: 35, pitch: 34 } },
   screen: { g: 'dtf', name: 'Бой с интерфейсом', note: 'СКРИНШОТ: шкала ходов и панель умений', len: 4500, same: 'fire', ui: true, cam: { x: 5, z: 4.8, r: 7.5, yaw: 30, pitch: 28 } },
-  sun_still: { g: 'dtf', name: 'Чёрное солнце над ареной', note: 'КАРТИНКА: неподвижный кадр', len: 4000, same: 'sun', fly: [{ at: 0, x: 5.5, y: 4.4, z: 5.5, r: 11, yaw: -20, pitch: -13 }, { at: 200, x: 5.5, y: 4.4, z: 5.5, r: 11, yaw: -20, pitch: -13 }] },
+  sun_still: { g: 'dtf', name: 'Чёрное солнце над ареной', note: 'КАРТИНКА: неподвижный кадр', len: 4000, same: 'sun', fly: [{ at: 0, x: 5.5, y: 15, z: 5.5, r: 11, yaw: -20, pitch: -8 }, { at: 200, x: 5.5, y: 15, z: 5.5, r: 11, yaw: -20, pitch: -8 }] },
 };
 for (const k in SCENES) if (SCENES[k].same) SCENES[k] = { ...SCENES[SCENES[k].same], ...SCENES[k] };
 const q = new URLSearchParams(location.search), scene = q.get('s');
@@ -130,13 +130,16 @@ if (!SCENES[scene] && scene !== 'all') {
     const until = async (f, ms = 600000) => { const end = Date.now() + ms; while (Date.now() < end) { let v; try { v = f(); } catch { v = null; } if (v) return v; await sleep(80); } throw new Error('игра не ответила'); };
     const C = () => window.__colosseum, battle = () => C().game.scene.getScene('Battle');
     const pressH = () => { for (const type of ['keydown', 'keyup']) { const e = new KeyboardEvent(type, { key: 'h', code: 'KeyH', bubbles: true }); Object.defineProperty(e, 'keyCode', { value: 72 }); Object.defineProperty(e, 'which', { value: 72 }); window.dispatchEvent(e); } };
+    let hidAt = -99;
+    /** Интерфейс долой: игра не прячет его, пока идёт заставка или выход чемпиона, поэтому проверяем всё время. */
+    const clean = () => { const b = battle(), n = C().game.loop.frame; if (S.ui || !window.__cam3d || b.splash || b.intro?.active || !b.cameras?.main?.visible || Math.abs(n - hidAt) < 4) return; hidAt = n; pressH(); };
     const camera = () => { const c = window.__cam3d, size = C().ctx.battle.size ?? 12, fov = c.camera.fov;
       const keys = S.fly ?? (S.cam ? [{ ...S.cam, y: 0.7, at: 0 }, { ...S.cam, y: 0.7, at: 100000 }] : null);
       if (keys) c.fly(keys.map((k) => ({ at: k.at, target: { x: k.x + 0.5, y: k.y, z: size - k.z - 0.5 }, yaw: k.yaw, pitch: k.pitch, radius: k.r, fov }))); };
     /** The 3D canvas: the biggest one that is not Phaser's own. */
     const view = () => [...document.querySelectorAll('canvas')].filter((x) => x !== C().game.canvas).sort((a, b) => b.width * b.height - a.width * a.height)[0];
     const hero = () => C().ctx.battle.units.find((u) => u.kind === 'player');
-    const save = (blob, ext, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (name ?? 'сцена-' + scene + '-' + Date.now()) + '.' + ext; a.click(); window.__filmed = blob.size; };
+    const save = (blob, ext, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (name ?? 'сцена-' + scene + '-' + Date.now()) + '.' + ext; a.click(); window.__filmed = blob.size; window.__blob = blob; };
     function open() {
       const c = C();
       c.actions.debugState.schemaBattles = false; c.ctx.game.viewMode = '3d'; window.__cam3d = undefined;
@@ -151,15 +154,54 @@ if (!SCENES[scene] && scene !== 'all') {
       c.go('Battle');
     }
     let lift0;
+    const isWater = (m) => !!S.pool && /puddle_water|charged/.test((m.material?.name ?? '') + ' ' + (m.parent?.name ?? '')); // S.pool: the new pool, off till seen
+    const wasWater = (m) => /puddle_water|charged/.test(m.material?.name ?? '') || /puddle_water|charged/.test(m.parent?.name ?? '');
+    const smooth = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+    const hash = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
+    const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = smooth(0, 1, x - i), v = smooth(0, 1, y - j); const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+    /** Вода для съёмки: вместо кружков по клеткам — одна лужа с неровным берегом, бликами и разрядами, когда в неё бьёт молния. */
+    const water = (sc) => {
+      const discs = sc.meshes.filter((m) => m.name === 'puddle' && isWater(m)); let hot = false;
+      for (const m of discs) { m.layerMask = 0; hot ||= /charged/.test((m.material?.name ?? '') + (m.parent?.name ?? '')); }
+      let w = sc.__water; const size = C().ctx.battle?.size ?? 12;
+      if (!w) {
+        const cells = (S.layout?.objects ?? []).filter((o) => o.object === 'puddle_water').map((o) => [o.pos.x + 0.5, size - o.pos.y - 0.5]);
+        if (!cells.length || !discs.length) return;
+        const step = 0.14, x0 = Math.min(...cells.map((c) => c[0])) - 1.2, x1 = Math.max(...cells.map((c) => c[0])) + 1.2, z0 = Math.min(...cells.map((c) => c[1])) - 1.2, z1 = Math.max(...cells.map((c) => c[1])) + 1.2;
+        const nx = Math.ceil((x1 - x0) / step) + 1, nz = Math.ceil((z1 - z0) / step) + 1, pos = [], nor = [], shore = [], idx = [];
+        for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+          const x = x0 + i * step, z = z0 + j * step; let d = 9;
+          for (const [cx, cz] of cells) d = Math.min(d, Math.hypot(Math.max(Math.abs(x - cx) - 0.42, 0), Math.max(Math.abs(z - cz) - 0.42, 0)));
+          pos.push(x, 0.03, z); nor.push(0, 1, 0); shore.push(d * (0.55 + 1.5 * noise(x * 1.6 + 7, z * 1.6 + 3)));
+        }
+        for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; if (Math.min(shore[a], shore[a + 1], shore[a + nx], shore[a + nx + 1]) < 0.42) idx.push(a, a + 1, a + nx, a + 1, a + nx + 1, a + nx); }
+        const src = discs[0], mesh = new src.constructor('filmWater', sc), mat = src.material.clone('filmWater');
+        mat.unfreeze?.(); mat.backFaceCulling = false; mat.alpha = 0.97; mat.diffuseColor.set(1, 1, 1); mat.emissiveColor.set(0.42, 0.42, 0.42); mat.specularColor.set(0.5, 0.55, 0.65); mat.specularPower = 90;
+        mesh.setVerticesData('position', pos); mesh.setVerticesData('normal', nor); const col = new Float32Array(pos.length / 3 * 4); mesh.setVerticesData('color', col, true); mesh.setIndices(idx);
+        mesh.material = mat; mesh.hasVertexAlpha = true; mesh.isPickable = false; mesh.receiveShadows = true; mesh.renderOutline = false;
+        w = sc.__water = { mesh, pos, shore, col, k: 0, at: performance.now() };
+      }
+      const now = performance.now(), t = now / 1000 % 1000, dt = Math.min(0.1, (now - w.at) / 1000); w.at = now;
+      w.k = Math.max(0, Math.min(1, w.k + (hot ? dt * 7 : -dt * 1.2))); const k = w.k, c = w.col;
+      for (let i = 0; i < w.shore.length; i++) {
+        const d = w.shore[i]; if (d > 0.6) continue;
+        const x = w.pos[i * 3], z = w.pos[i * 3 + 2], n = noise(x * 1.1 + t * 0.35, z * 2.2 - t * 0.25) * 0.6 + noise(x * 2.9 - t * 0.5, z * 5.1 + t * 0.4) * 0.4;
+        const lit = smooth(0.56, 0.78, n), rim = smooth(0.1, 0.22, d) * 0.5, vein = k > 0 ? k * Math.pow(1 - Math.abs(2 * noise(x * 1.9 + t * 3.1, z * 1.9 - t * 2.3) - 1), 7) : 0;
+        c[i * 4] = 0.09 + 0.3 * lit + 0.12 * rim + 0.04 * k + 0.75 * vein; c[i * 4 + 1] = 0.17 + 0.34 * lit + 0.16 * rim + 0.26 * k + 1.1 * vein; c[i * 4 + 2] = 0.25 + 0.4 * lit + 0.18 * rim + 0.6 * k + 1.4 * vein;
+        c[i * 4 + 3] = 0.93 * (1 - smooth(0.2, 0.36, d));
+      }
+      w.mesh.updateVerticesData('color', c);
+    };
     /** Для кадра: лужи — тёмная мокрая плитка с бликом, а не голубые кружки; ход не подсвечен. */
     const film = () => {
       const sc = window.__cam3d?.camera?.getScene?.(); if (!sc) return;
       if (K.on && tag !== 'f') { const e = sc.getEngine(), g = e.getRenderingCanvas(), want = g.clientWidth / 1920; if (Math.abs(e.getRenderWidth() - 1920) > 8 && g.clientWidth) { e.setHardwareScalingLevel(want); e.resize(); } }
       if (S.ui) return;
+      if (!sc.__wet) { sc.__wet = true; sc.onBeforeRenderObservable.add(() => { try { water(sc); } catch (e) { console.error(e); } }); }
       for (const m of sc.meshes) {
         if (/^(mark_|turnRing)/.test(m.name)) { m.layerMask = 0; continue; }
-        if (S.dry && (m.name === 'puddle' || (m.name === 'spark' && /charged/.test(m.parent?.name ?? '')))) { m.layerMask = 0; continue; }
-        if (m.name !== 'puddle' || !m.material || m.metadata?.film) continue;
+        if (S.dry && (m.name === 'puddle' || (m.name === 'spark' && wasWater(m)))) { m.layerMask = 0; continue; }
+        if (m.name !== 'puddle' || !m.material || m.metadata?.film || isWater(m)) continue;
         m.metadata = { ...(m.metadata ?? {}), film: true }; m.scaling.x *= 1.62; m.scaling.y *= 1.62;
         const t = m.material, hot = /charged/.test(m.parent?.name ?? '') || /charged/.test(t.name);
         t.diffuseColor?.set(...(hot ? [0.16, 0.34, 0.5] : [0.07, 0.12, 0.17])); t.emissiveColor?.set(...(hot ? [0.1, 0.3, 0.46] : [0.03, 0.055, 0.08]));
@@ -178,7 +220,7 @@ if (!SCENES[scene] && scene !== 'all') {
       await until(() => window.__cam3d && b.turn.activeId && (S.tale || (b.turn.activeId === hero().id && battle().botActor())));
       if (S.layout) hero().actions.moveLeft = 0;
       await sleep(600);
-      if (!S.ui) pressH();
+      await until(() => !battle().splash); hidAt = -99; clean();
       camera(); film(); await sleep(1200);
       const g = view(); say.textContent = 'Готово: «' + S.name + '», кадр ' + g.width + '×' + g.height + '.'; ready(true); busy(false);
     }
@@ -188,7 +230,7 @@ if (!SCENES[scene] && scene !== 'all') {
       if (!rec) { if (!inReel) for (let i = 3; i; i--) { say.textContent = 'Включайте свою запись. Начинаю через ' + i + '…'; await sleep(1000); } if (!K.on) bar.style.display = 'none'; document.documentElement.style.cursor = K.on ? '' : 'none'; if (!K.on) for (const c of document.querySelectorAll('canvas')) c.style.cursor = 'none'; }
       if (S.live) { say.textContent = 'Гружу чемпиона…'; open(); await until(() => window.__cam3d && view()); } else camera();
       if (inReel) cover(null);
-      if (S.live) film(); roll = true;
+      if (S.live) film(); roll = true; const tidy = K.on ? 0 : setInterval(clean, 150);
       let mr = null; const parts = [];
       if (rec) {
         const type = ['video/mp4;codecs=avc1.640034', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
@@ -208,7 +250,7 @@ if (!SCENES[scene] && scene !== 'all') {
         }
         await sleep(S.len);
       } else while (Date.now() - t0 < S.len) { if (S.auto && b.turn.activeId === hero()?.id && battle().botActor() && !b.pending.length) b.pending.push({ kind: 'endTurn', unitId: hero().id }); await sleep(200); }
-      roll = false; if (K.on) return ok;
+      roll = false; clearInterval(tidy); if (K.on) return ok;
       if (inReel) { cover(''); return ok; }
       if (mr) { await new Promise((r) => { mr.onstop = r; mr.stop(); }); const mp4 = mr.mimeType.startsWith('video/mp4'); save(new Blob(parts, { type: mp4 ? 'video/mp4' : 'video/webm' }), mp4 ? 'mp4' : 'webm'); }
       if (!rec) await sleep(1000);
@@ -237,7 +279,7 @@ if (!SCENES[scene] && scene !== 'all') {
         while (!end) {
           await K.step(1000 / FPS);
           if (bad) throw bad;
-          film(); const g = view(), p = C().game.canvas;
+          film(); clean(); const g = view(), p = C().game.canvas;
           if (g && window.__cam3d && roll) {
             const pr = p.getBoundingClientRect(), gr = g.getBoundingClientRect(), k = Math.min(W / pr.width, H / pr.height), ox = (W - pr.width * k) / 2, oy = (H - pr.height * k) / 2;
             x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
@@ -254,16 +296,31 @@ if (!SCENES[scene] && scene !== 'all') {
       await enc.flush(); enc.close(); mux.finalize();
       return { blob: new Blob([target.buffer], { type: 'video/mp4' }), n, ok };
     }
+    /** Один архив без сжатия: Chrome отдаёт без вопросов только одно скачивание подряд. */
+    const TABLE = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+    async function zip(list) {
+      const out = [], dir = []; let at = 0, dirLen = 0;
+      for (const f of list) {
+        const name = new TextEncoder().encode(f.file); let c = 0xffffffff;
+        for (let i = 0; i < f.blob.size; i += 4194304) { const b = new Uint8Array(await f.blob.slice(i, i + 4194304).arrayBuffer()); for (let j = 0; j < b.length; j++) c = TABLE[(c ^ b[j]) & 255] ^ (c >>> 8); }
+        c = (c ^ 0xffffffff) >>> 0;
+        const head = (central) => { const h = new DataView(new ArrayBuffer(central ? 46 : 30)); let o = 0; const u2 = (v) => { h.setUint16(o, v, true); o += 2; }, u4 = (v) => { h.setUint32(o, v, true); o += 4; };
+          u4(central ? 0x02014b50 : 0x04034b50); if (central) u2(20); u2(20); u2(0x800); u2(0); u2(0); u2(0x5998); u4(c); u4(f.blob.size); u4(f.blob.size); u2(name.length); u2(0); if (central) { u2(0); u2(0); u2(0); u4(0); u4(at); } return h.buffer; };
+        const d = head(true); dir.push(d, name); dirLen += d.byteLength + name.length; out.push(head(false), name, f.blob); at += 30 + name.length + f.blob.size;
+      }
+      const e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, list.length, true); e.setUint16(10, list.length, true); e.setUint32(12, dirLen, true); e.setUint32(16, at, true);
+      return new Blob([...out, ...dir, e.buffer], { type: 'application/zip' });
+    }
     let roll = false, kept = null;
     /** Ссылка на снятый файл остаётся внизу страницы: скачать ещё раз, если браузер не спросил или не разрешил. */
     const keep = (blob, file, title) => {
-      if (!kept) { kept = document.createElement('div'); kept.style.cssText = 'flex-basis:100%;text-align:center;line-height:1.7'; kept.textContent = 'Файл не скачался? Нажмите на его название: '; bar.append(kept); }
+      if (!kept) { kept = document.createElement('div'); kept.style.cssText = 'flex-basis:100%;text-align:center;line-height:1.7'; kept.textContent = 'Уже снято, нажмите, чтобы скачать: '; bar.append(kept); }
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file; a.textContent = title; a.style.cssText = 'color:#f0d890;margin:0 8px'; kept.append(a);
     };
     async function film60(list) {
       if (!window.VideoEncoder) throw new Error('нужен свежий Chrome');
       for (const b of [go, dry, pic, again, hq]) { b.disabled = true; b.style.opacity = 0.4; }
-      const files = [], bad = [];
+      const files = [], bad = [], pack = [];
       for (let i = 0; i < list.length; i++) {
         scene = list[i]; S = ALL[scene]; const tell0 = (i + 1) + ' из ' + list.length + ': «' + S.name + '»';
         if (list.length > 1 || S.live) await stage(); else { camera(); film(); }
@@ -271,10 +328,12 @@ if (!SCENES[scene] && scene !== 'all') {
         const r = await shoot(() => play(false, true), (n, ms) => { say.textContent = 'Снимаю ' + tell0 + ', ' + (n / FPS).toFixed(1) + ' с видео, ' + Math.round(ms) + ' мс на кадр. Не закрывайте и не сворачивайте вкладку.'; });
         if (!r.ok) bad.push(S.name);
         const name = String(i + 1).padStart(2, '0') + '-' + scene + '-1080p60';
-        save(r.blob, 'mp4', name); keep(r.blob, name + '.mp4', S.name); files.push(r.n); await K.wait(1200);
+        if (list.length === 1) save(r.blob, 'mp4', name); else pack.push({ file: name + '.mp4', blob: r.blob });
+        keep(r.blob, name + '.mp4', S.name); files.push(r.n); await K.wait(1200);
       }
+      if (pack.length) { say.textContent = 'Собираю архив…'; await K.wait(50); const z = await zip(pack); save(z, 'zip', 'colosseum-scenes-1080p60'); keep(z, 'colosseum-scenes-1080p60.zip', 'Все одним архивом'); }
       window.__done = files; for (const b of [again]) { b.disabled = false; b.style.opacity = 1; }
-      say.textContent = 'Готово, скачано файлов: ' + files.length + '.' + (bad.length ? ' Приём не прошёл: ' + bad.join(', ') + '.' : '');
+      say.textContent = (pack.length ? 'Готово, все сцены в одном архиве, штук: ' : 'Готово, скачано файлов: ') + files.length + '.' + (bad.length ? ' Приём не прошёл: ' + bad.join(', ') + '.' : '');
     }
     /** Both canvases right after the game drew them (their buffers live till the end of the frame). */
     function shot() {
