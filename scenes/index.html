@@ -25,20 +25,20 @@ for (const y of [7, 8]) HILL.push(['slope', 3, y], ['slope', 7, y]);
 for (let y = 3; y <= 5; y++) for (let x = 2; x <= 8; x++) HILL.push(['puddle_water', x, y]);
 for (const x of [2, 3, 7, 8]) HILL.push(['puddle_water', x, 6]);
 const SCENES = {
-  hill: { g: 'video', name: 'Герой на холме', note: 'Идея Кирилла: пролёт, пинок с холма, молния убивает всех, второй пролёт', len: 8500, lead: 4300, theme: 'mountains', lift: 0.6, foeHp: 5, kick: 2,
+  hill: { g: 'video', name: 'Герой на холме', note: 'Идея Кирилла: пролёт, пинок с холма, молния убивает всех, второй пролёт', len: 8500, lead: 4300, theme: 'mountains', dry: true, lift: 0.6, foeHp: 5, kick: 2,
     layout: { hero: { x: 5, y: 7 }, foes: [{ x: 5, y: 6 }], objects: HILL.map(([object, x, y]) => ({ object, pos: { x, y } })) }, give: ['lightning'],
     crowd: [['arena_veteran', 5, 6], ['archer', 3, 4], ['arena_hoplomachus', 7, 4], ['berserker', 2, 5], ['boarder', 8, 5], ['arena_highwayman', 6, 3], ['assassin', 4, 3], ['city_brawler', 3, 6], ['swordsman', 7, 6], ['swordsman', 0, 0, 99]],
     steps: [{ kind: 'kick', target: { x: 5, y: 6 } }, { kind: 'ability', abilityId: 'lightning', target: { x: 5, y: 4 } }],
     fly: [{ at: 0, x: 5, y: 1.3, z: 5.6, r: 8, yaw: 72, pitch: 14 }, { at: 4.4, x: 5, y: 1.4, z: 5.8, r: 6.6, yaw: 112, pitch: 6 }, { at: 9.5, x: 5, y: 1.4, z: 5.6, r: 6.8, yaw: 120, pitch: 7 }, { at: 16, x: 5, y: 1.9, z: 6.6, r: 6.4, yaw: 158, pitch: 4 }, { at: 200, x: 5, y: 1.9, z: 6.6, r: 6.4, yaw: 158, pitch: 4 }] },
   powder: { g: 'video', name: 'Пинок в порох', note: '0–4 с: враг летит на бочку с порохом, взрыв', len: 4500,
     layout: { hero: { x: 5, y: 7 }, foes: [{ x: 5, y: 6 }, { x: 4, y: 3 }], objects: [{ object: 'powder_keg', pos: { x: 5, y: 4 } }] },
-    steps: [{ kind: 'kick', target: { x: 5, y: 6 } }], cam: { x: 5, z: 5, r: 6.2, yaw: 62, pitch: 12 } },
+    steps: [{ kind: 'kick', target: { x: 5, y: 6 } }], cam: { x: 5, z: 5.2, r: 4.5, yaw: 62, pitch: 9 } },
   fire: { g: 'video', name: 'Бочка спирта и огонь', note: '4–14 с: бочка катится, спирт вспыхивает', len: 5500,
     layout: { hero: { x: 5, y: 7 }, foes: [{ x: 5, y: 3 }, { x: 4, y: 3 }], objects: [{ object: 'barrel_alcohol', pos: { x: 5, y: 6 } }] }, give: ['fireball'],
-    steps: [{ kind: 'kick', target: { x: 5, y: 6 } }, { kind: 'ability', abilityId: 'fireball', target: { x: 5, y: 4 } }], cam: { x: 5, z: 4.8, r: 6.6, yaw: 62, pitch: 15 } },
+    steps: [{ kind: 'kick', target: { x: 5, y: 6 } }, { kind: 'ability', abilityId: 'fireball', target: { x: 5, y: 4 } }], cam: { x: 5, z: 4.9, r: 5.2, yaw: 62, pitch: 11 } },
   storm: { g: 'video', name: 'Молния по луже', note: '4–14 с: ток бьёт обоих врагов в воде', len: 5000,
     layout: { hero: { x: 5, y: 7 }, foes: [{ x: 5, y: 4 }, { x: 6, y: 3 }], objects: [[5, 4], [6, 4], [6, 3], [5, 3], [4, 4]].map(([x, y]) => ({ object: 'puddle_water', pos: { x, y } })) }, give: ['lightning'],
-    steps: [{ kind: 'ability', abilityId: 'lightning', target: { x: 5, y: 4 } }], cam: { x: 5.3, z: 4.8, r: 6.4, yaw: 58, pitch: 16 } },
+    steps: [{ kind: 'ability', abilityId: 'lightning', target: { x: 5, y: 4 } }], cam: { x: 5.2, z: 4.9, r: 5.1, yaw: 58, pitch: 12 } },
   sun: { g: 'video', name: 'Чёрное солнце', note: '14–28 с: медленный подъём от арены к небу', len: 13000,
     layout: { hero: { x: 5, y: 8 }, foes: [{ x: 5, y: 2 }], objects: [] }, steps: [],
     fly: [{ at: 0, x: 5.5, y: 1.2, z: 6, r: 9, yaw: 10, pitch: 10 }, { at: 12, x: 5.5, y: 5.2, z: 5, r: 10, yaw: -20, pitch: -19 }, { at: 100, x: 5.5, y: 5.2, z: 5, r: 10, yaw: -20, pitch: -19 }] },
@@ -153,15 +153,17 @@ if (!SCENES[scene] && scene !== 'all') {
     let lift0;
     /** Для кадра: лужи — тёмная мокрая плитка с бликом, а не голубые кружки; ход не подсвечен. */
     const film = () => {
-      if (window.__view3d) window.__view3d.MAX_PIXEL_RATIO = 3;
-      const sc = S.ui ? null : window.__cam3d?.camera?.getScene?.(); if (!sc) return;
+      const sc = window.__cam3d?.camera?.getScene?.(); if (!sc) return;
+      if (K.on && tag !== 'f') { const e = sc.getEngine(), g = e.getRenderingCanvas(), want = g.clientWidth / 1920; if (Math.abs(e.getRenderWidth() - 1920) > 8 && g.clientWidth) { e.setHardwareScalingLevel(want); e.resize(); } }
+      if (S.ui) return;
       for (const m of sc.meshes) {
         if (/^(mark_|turnRing)/.test(m.name)) { m.layerMask = 0; continue; }
+        if (S.dry && (m.name === 'puddle' || (m.name === 'spark' && /charged/.test(m.parent?.name ?? '')))) { m.layerMask = 0; continue; }
         if (m.name !== 'puddle' || !m.material || m.metadata?.film) continue;
-        m.metadata = { ...(m.metadata ?? {}), film: true }; m.scaling.x *= 1.22; m.scaling.y *= 1.22;
+        m.metadata = { ...(m.metadata ?? {}), film: true }; m.scaling.x *= 1.62; m.scaling.y *= 1.62;
         const t = m.material, hot = /charged/.test(m.parent?.name ?? '') || /charged/.test(t.name);
-        t.diffuseColor?.set(...(hot ? [0.16, 0.34, 0.5] : [0.05, 0.075, 0.1])); t.emissiveColor?.set(...(hot ? [0.1, 0.3, 0.46] : [0.02, 0.03, 0.045]));
-        t.specularColor?.set(0.75, 0.8, 0.9); t.specularPower = 70; t.alpha = hot ? 0.6 : 0.72;
+        t.diffuseColor?.set(...(hot ? [0.16, 0.34, 0.5] : [0.07, 0.12, 0.17])); t.emissiveColor?.set(...(hot ? [0.1, 0.3, 0.46] : [0.03, 0.055, 0.08]));
+        t.specularColor?.set(0.75, 0.8, 0.9); t.specularPower = 70; t.alpha = 0.94;
       }
     };
     async function stage() {
@@ -215,7 +217,7 @@ if (!SCENES[scene] && scene !== 'all') {
       pic.disabled = false; pic.style.opacity = 1; busy(false);
     }
     /** Съёмка кадр за кадром: 1920×1080, 60 к/с, какой бы медленной ни была видеокарта. Возвращает файл mp4. */
-    const FPS = 60, W = 1920, H = 1080;
+    let FPS = 60; const W = 1920, H = 1080;
     async function codec() {
       for (const c of ['avc1.640033', 'avc1.64002a', 'avc1.4d402a', 'avc1.42e02a']) for (const hw of ['prefer-hardware', 'no-preference']) {
         const conf = { codec: c, width: W, height: H, bitrate: 45e6, framerate: FPS, hardwareAcceleration: hw, latencyMode: 'quality', avc: { format: 'avc' } };
@@ -224,7 +226,7 @@ if (!SCENES[scene] && scene !== 'all') {
       throw new Error('этот браузер не умеет собирать видео, откройте страницу в свежем Chrome');
     }
     async function shoot(action, tell) {
-      const conf = await codec(), M = window.Mp4Muxer, target = new M.ArrayBufferTarget();
+      FPS = window.__fpsTest ?? 60; const conf = await codec(), M = window.Mp4Muxer, target = new M.ArrayBufferTarget();
       const mux = new M.Muxer({ target, video: { codec: 'avc', width: W, height: H, frameRate: FPS }, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
       let bad = null; const enc = new VideoEncoder({ output: (c, m) => mux.addVideoChunk(c, m), error: (e) => { bad = e; } }); enc.configure(conf);
       const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { alpha: false }); x.imageSmoothingQuality = 'high';
