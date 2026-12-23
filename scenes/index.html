@@ -25,7 +25,7 @@ for (const y of [7, 8]) HILL.push(['slope', 3, y], ['slope', 7, y]);
 for (let y = 3; y <= 5; y++) for (let x = 2; x <= 8; x++) HILL.push(['puddle_water', x, y]);
 for (const x of [2, 3, 7, 8]) HILL.push(['puddle_water', x, 6]);
 const SCENES = {
-  hill: { g: 'video', name: 'Герой на холме', note: 'Идея Кирилла: пролёт, пинок с холма, молния убивает всех, второй пролёт', len: 8500, lead: 4300, theme: 'mountains', dry: true, lift: 0.6, foeHp: 5, kick: 2,
+  hill: { g: 'video', name: 'Герой на холме', note: 'Идея Кирилла: пролёт, пинок с холма, молния убивает всех, второй пролёт', len: 8500, lead: 4300, theme: 'mountains', pool: true, lift: 0.6, foeHp: 5, kick: 2,
     layout: { hero: { x: 5, y: 7 }, foes: [{ x: 5, y: 6 }], objects: HILL.map(([object, x, y]) => ({ object, pos: { x, y } })) }, give: ['lightning'],
     crowd: [['arena_veteran', 5, 6], ['archer', 3, 4], ['arena_hoplomachus', 7, 4], ['berserker', 2, 5], ['boarder', 8, 5], ['arena_highwayman', 6, 3], ['assassin', 4, 3], ['city_brawler', 3, 6], ['swordsman', 7, 6], ['swordsman', 0, 0, 99]],
     steps: [{ kind: 'kick', target: { x: 5, y: 6 } }, { kind: 'ability', abilityId: 'lightning', target: { x: 5, y: 4 } }],
@@ -170,8 +170,8 @@ if (!SCENES[scene] && scene !== 'all') {
         const step = 0.14, x0 = Math.min(...cells.map((c) => c[0])) - 1.2, x1 = Math.max(...cells.map((c) => c[0])) + 1.2, z0 = Math.min(...cells.map((c) => c[1])) - 1.2, z1 = Math.max(...cells.map((c) => c[1])) + 1.2;
         const nx = Math.ceil((x1 - x0) / step) + 1, nz = Math.ceil((z1 - z0) / step) + 1, pos = [], nor = [], shore = [], idx = [];
         for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-          const x = x0 + i * step, z = z0 + j * step; let d = 9;
-          for (const [cx, cz] of cells) d = Math.min(d, Math.hypot(Math.max(Math.abs(x - cx) - 0.42, 0), Math.max(Math.abs(z - cz) - 0.42, 0)));
+          const x = x0 + i * step, z = z0 + j * step, wx = x + (noise(x * 0.9 + 11, z * 0.9 + 5) - 0.5) * 1.1 + (noise(x * 2.6, z * 2.6 + 9) - 0.5) * 0.35, wz = z + (noise(x * 0.9 + 31, z * 0.9 + 17) - 0.5) * 1.1 + (noise(x * 2.6 + 19, z * 2.6) - 0.5) * 0.35; let d = 9;
+          for (const [cx, cz] of cells) d = Math.min(d, Math.hypot(Math.max(Math.abs(wx - cx) - 0.5, 0), Math.max(Math.abs(wz - cz) - 0.5, 0)));
           pos.push(x, 0.03, z); nor.push(0, 1, 0); shore.push(d * (0.55 + 1.5 * noise(x * 1.6 + 7, z * 1.6 + 3)));
         }
         for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; if (Math.min(shore[a], shore[a + 1], shore[a + nx], shore[a + nx + 1]) < 0.42) idx.push(a, a + 1, a + nx, a + 1, a + nx + 1, a + nx); }
@@ -185,9 +185,9 @@ if (!SCENES[scene] && scene !== 'all') {
       w.k = Math.max(0, Math.min(1, w.k + (hot ? dt * 7 : -dt * 1.2))); const k = w.k, c = w.col;
       for (let i = 0; i < w.shore.length; i++) {
         const d = w.shore[i]; if (d > 0.6) continue;
-        const x = w.pos[i * 3], z = w.pos[i * 3 + 2], n = noise(x * 1.1 + t * 0.35, z * 2.2 - t * 0.25) * 0.6 + noise(x * 2.9 - t * 0.5, z * 5.1 + t * 0.4) * 0.4;
-        const lit = smooth(0.56, 0.78, n), rim = smooth(0.1, 0.22, d) * 0.5, vein = k > 0 ? k * Math.pow(1 - Math.abs(2 * noise(x * 1.9 + t * 3.1, z * 1.9 - t * 2.3) - 1), 7) : 0;
-        c[i * 4] = 0.09 + 0.3 * lit + 0.12 * rim + 0.04 * k + 0.75 * vein; c[i * 4 + 1] = 0.17 + 0.34 * lit + 0.16 * rim + 0.26 * k + 1.1 * vein; c[i * 4 + 2] = 0.25 + 0.4 * lit + 0.18 * rim + 0.6 * k + 1.4 * vein;
+        const x = w.pos[i * 3], z = w.pos[i * 3 + 2], n = noise(x * 1.7 + t * 0.35, z * 2.6 - t * 0.25) * 0.55 + noise(x * 3.6 - t * 0.5, z * 5.4 + t * 0.4) * 0.45;
+        const lit = smooth(0.6, 0.82, n), rim = smooth(0.1, 0.22, d) * 0.5, vein = k > 0 ? k * Math.pow(1 - Math.abs(2 * noise(x * 1.9 + t * 3.1, z * 1.9 - t * 2.3) - 1), 7) : 0;
+        c[i * 4] = 0.05 + 0.3 * lit + 0.12 * rim + 0.04 * k + 0.75 * vein; c[i * 4 + 1] = 0.1 + 0.32 * lit + 0.16 * rim + 0.26 * k + 1.1 * vein; c[i * 4 + 2] = 0.15 + 0.36 * lit + 0.18 * rim + 0.6 * k + 1.4 * vein;
         c[i * 4 + 3] = 0.93 * (1 - smooth(0.2, 0.36, d));
       }
       w.mesh.updateVerticesData('color', c);
