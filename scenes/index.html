@@ -1,62 +1,107 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Сцены для съёмки</title>
-<style>body{background:#1a0505;color:#d8b46a;font:20px Georgia,serif;text-align:center;padding-top:20vh}</style></head><body>Загружаю игру…
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Сцены для съёмки — Колизей</title>
+<style>
+body{background:radial-gradient(ellipse at 50% 0,#3a0c08,#140404 70%) fixed;color:#e8d3a0;font:18px/1.5 Georgia,serif;margin:0;padding:32px 20px 60px}
+main{max-width:1080px;margin:auto}h1{color:#f0d890;font-size:32px;margin:0 0 8px}h2{color:#f0d890;margin:36px 0 12px;font-size:24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+a.card{display:block;padding:16px 18px;border:1px solid #7d5a2c;border-radius:8px;background:rgba(20,6,6,.7);color:inherit;text-decoration:none}
+a.card:hover,a.card:focus{border-color:#f0d890;background:rgba(70,18,10,.7)}a.card b{color:#f0d890;display:block;font-size:20px}a.card i{color:#b99b68;font-style:normal;font-size:15px}
+li{margin:4px 0}
+</style></head><body><main id="menu" hidden>
+<h1>Сцены для съёмки</h1>
+<p>Откройте страницу в Chrome на компьютере с видеокартой, на весь экран (F11). Графика стоит «Ультра».</p>
+<ol><li>Выберите сцену и подождите, пока внизу появится «Готово».</li><li>Нажмите «Сыграть и записать»: файл скачается сам. Или «Сохранить скриншот».</li><li>«Поставить заново» — новый дубль.</li></ol>
+<p>Ваши сохранения игры страница не читает и не меняет. Звука в записи нет, его добавим при монтаже.</p>
+<h2>Для первого видео</h2><div class="grid" id="g-video"></div>
+<h2>Для статьи на DTF</h2><div class="grid" id="g-dtf"></div>
+</main><p id="wait" hidden style="text-align:center;padding-top:20vh">Загружаю игру…</p>
 <script>
 /* Staged scenes for filming (2026-12-23). Loads the live game's own page into this one, with the saves kept in memory
    only: the player's real saves and settings in this browser are never read or written. */
-(async () => {
+const SCENES = {
+  powder: { g: 'video', name: 'Пинок в порох', note: '0–4 с: враг летит на бочку с порохом, взрыв', len: 4500,
+    layout: { hero: { x: 5, y: 7 }, foes: [{ x: 5, y: 6 }, { x: 4, y: 3 }], objects: [{ object: 'powder_keg', pos: { x: 5, y: 4 } }] },
+    steps: [{ kind: 'kick', target: { x: 5, y: 6 } }], cam: { x: 5, z: 5, r: 6.2, yaw: 62, pitch: 12 } },
+  fire: { g: 'video', name: 'Бочка спирта и огонь', note: '4–14 с: бочка катится, спирт вспыхивает', len: 5500,
+    layout: { hero: { x: 5, y: 7 }, foes: [{ x: 5, y: 3 }, { x: 4, y: 3 }], objects: [{ object: 'barrel_alcohol', pos: { x: 5, y: 6 } }] }, give: ['fireball'],
+    steps: [{ kind: 'kick', target: { x: 5, y: 6 } }, { kind: 'ability', abilityId: 'fireball', target: { x: 5, y: 4 } }], cam: { x: 5, z: 4.8, r: 6.6, yaw: 62, pitch: 15 } },
+  storm: { g: 'video', name: 'Молния по луже', note: '4–14 с: ток бьёт обоих врагов в воде', len: 5000,
+    layout: { hero: { x: 5, y: 7 }, foes: [{ x: 5, y: 4 }, { x: 6, y: 3 }], objects: [[5, 4], [6, 4], [6, 3], [5, 3], [4, 4]].map(([x, y]) => ({ object: 'puddle_water', pos: { x, y } })) }, give: ['lightning'],
+    steps: [{ kind: 'ability', abilityId: 'lightning', target: { x: 5, y: 4 } }], cam: { x: 5.3, z: 4.8, r: 6.4, yaw: 58, pitch: 16 } },
+  sun: { g: 'video', name: 'Чёрное солнце', note: '14–28 с: медленный подъём от арены к небу', len: 13000,
+    layout: { hero: { x: 5, y: 8 }, foes: [{ x: 5, y: 2 }], objects: [] }, steps: [],
+    fly: [{ at: 0, x: 5.5, y: 1.2, z: 6, r: 9, yaw: 10, pitch: 10 }, { at: 12, x: 5.5, y: 5.2, z: 5, r: 10, yaw: -20, pitch: -19 }, { at: 100, x: 5.5, y: 5.2, z: 5, r: 10, yaw: -20, pitch: -19 }] },
+  champion: { g: 'video', name: 'Выход чемпиона', note: '4–14 с: облёт и поклон Аксиона; запись идёт с загрузки', len: 11000, live: 'boss' },
+  village: { g: 'dtf', name: 'Две армии у деревни', note: 'ГИФКА 2: бой, в котором все солдаты ходят сами', len: 16000, tale: 'tale_great_battle', auto: true,
+    fly: [{ at: 0, x: 8, y: 0.8, z: 6.5, r: 13, yaw: 25, pitch: 26 }, { at: 16, x: 8, y: 0.8, z: 6.5, r: 11, yaw: 70, pitch: 22 }, { at: 200, x: 8, y: 0.8, z: 6.5, r: 11, yaw: 70, pitch: 22 }] },
+  powder_top: { g: 'dtf', name: 'Пинок в порох, вид 3/4', note: 'ГИФКА 1: видно клетки и расстановку', len: 4000, same: 'powder', cam: { x: 5, z: 5, r: 8, yaw: 35, pitch: 34 } },
+  screen: { g: 'dtf', name: 'Бой с интерфейсом', note: 'СКРИНШОТ: шкала ходов и панель умений', len: 4500, same: 'fire', ui: true, cam: { x: 5, z: 4.8, r: 7.5, yaw: 30, pitch: 28 } },
+  sun_still: { g: 'dtf', name: 'Чёрное солнце над ареной', note: 'КАРТИНКА: неподвижный кадр', len: 4000, same: 'sun', fly: [{ at: 0, x: 5.5, y: 4.4, z: 5.5, r: 11, yaw: -20, pitch: -13 }, { at: 200, x: 5.5, y: 4.4, z: 5.5, r: 11, yaw: -20, pitch: -13 }] },
+};
+for (const k in SCENES) if (SCENES[k].same) SCENES[k] = { ...SCENES[SCENES[k].same], ...SCENES[k] };
+const q = new URLSearchParams(location.search), scene = q.get('s');
+if (!SCENES[scene]) {
+  document.getElementById('menu').hidden = false;
+  for (const k in SCENES) { const a = document.createElement('a'); a.className = 'card'; a.href = '?s=' + k; const b = document.createElement('b'), i = document.createElement('i'); b.textContent = SCENES[k].name; i.textContent = SCENES[k].note; a.append(b, i); document.getElementById('g-' + SCENES[k].g).append(a); }
+} else (async () => {
+  document.getElementById('wait').hidden = false;
   const GAME = location.hostname.endsWith('github.io') ? '/colosseum-fpt/' : '/';
-  const q = new URLSearchParams(location.search);
-  const scene = q.get('s') === '2' ? '2' : '1';
   const gfx = /^[0-3]$/.test(q.get('g') ?? '') ? Number(q.get('g')) : 3;
   history.replaceState(null, '', location.pathname + '?s=' + scene + '&g=' + gfx + '&nosplash&seed=42');
   const html = await (await fetch(GAME)).text();
-  const setup = function (GAME, scene, gfx) {
+  const setup = function (S, scene, gfx) {
     const mem = new Map([['colosseum.prefs', JSON.stringify({ graphics: gfx })]]);
     const store = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => void mem.set(k, String(v)), removeItem: (k) => void mem.delete(k), clear: () => mem.clear(), key: (i) => [...mem.keys()][i] ?? null, get length() { return mem.size; } };
     Object.defineProperty(window, 'localStorage', { configurable: true, value: store });
-    const SCENES = {
-      1: { name: 'Бочка и огонь', theme: 'city', layout: { hero: { x: 5, y: 7 }, foes: [{ x: 5, y: 3 }, { x: 4, y: 3 }], objects: [{ object: 'barrel_alcohol', pos: { x: 5, y: 6 } }, { object: 'brazier', pos: { x: 6, y: 4 } }] }, kick: { x: 5, y: 6 }, cam: { x: 5.2, z: 4.8, r: 6.4, yaw: 65, pitch: 14 } },
-      2: { name: 'Пинок врага', theme: 'city', layout: { hero: { x: 5, y: 6 }, foes: [{ x: 5, y: 5 }, { x: 5, y: 3 }], objects: [{ object: 'brazier', pos: { x: 7, y: 3 } }] }, kick: { x: 5, y: 5 }, cam: { x: 5.2, z: 4.6, r: 5.6, yaw: 65, pitch: 12 } },
-    };
-    const S = SCENES[scene];
     const bar = document.createElement('div');
     bar.id = 'film-bar';
     bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99;display:flex;gap:10px;align-items:center;justify-content:center;padding:10px;background:rgba(10,4,4,.85);color:#e8d3a0;font:16px Georgia,serif;flex-wrap:wrap';
     const say = document.createElement('span'); say.textContent = 'Гружу сцену «' + S.name + '»…';
-    const btn = (text, f) => { const b = document.createElement('button'); b.textContent = text; b.style.cssText = 'font:16px Georgia,serif;padding:8px 14px;background:#3a0c08;color:#f0d890;border:1px solid #d8b46a;cursor:pointer'; b.onclick = () => { b.blur(); f(); }; return b; };
-    const go = btn('Сыграть и записать', () => play(true)), dry = btn('Только сыграть', () => play(false)), again = btn('Поставить заново', () => stage());
-    const other = btn(scene === '1' ? 'Сцена 2: пинок врага' : 'Сцена 1: бочка и огонь', () => { location.href = location.pathname + '?s=' + (scene === '1' ? 2 : 1) + '&g=' + gfx; });
-    const ready = (on) => [go, dry].forEach((b) => { b.disabled = !on; b.style.opacity = on ? 1 : 0.4; });
-    bar.append(say, go, dry, again, other);
+    const btn = (text, f) => { const b = document.createElement('button'); b.textContent = text; b.style.cssText = 'font:16px Georgia,serif;padding:8px 14px;background:#3a0c08;color:#f0d890;border:1px solid #d8b46a;cursor:pointer'; b.onclick = () => { b.blur(); Promise.resolve(f()).catch((e) => { say.textContent = 'Не получилось: ' + e.message + '. Нажмите «Поставить заново».'; again.disabled = false; again.style.opacity = 1; }); }; return b; };
+    const go = btn('Сыграть и записать', () => play(true)), dry = btn('Только сыграть', () => play(false)), pic = btn('Сохранить скриншот', () => shot()), again = btn('Поставить заново', () => stage());
+    const menu = btn('Все сцены', () => { location.href = location.pathname; });
+    const ready = (on) => [go, dry, pic].forEach((b) => { b.disabled = !on; b.style.opacity = on ? 1 : 0.4; });
+    const busy = (on) => { again.disabled = on; again.style.opacity = on ? 0.4 : 1; };
+    bar.append(say, go, dry, pic, again, menu);
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    const until = async (f, ms = 600000) => { const end = Date.now() + ms; while (Date.now() < end) { let v; try { v = f(); } catch { v = null; } if (v) return v; await sleep(150); } throw new Error('не дождался'); };
-    const C = () => window.__colosseum;
-    const key = (k, code, n) => { for (const type of ['keydown', 'keyup']) { const e = new KeyboardEvent(type, { key: k, code, bubbles: true }); Object.defineProperty(e, 'keyCode', { value: n }); Object.defineProperty(e, 'which', { value: n }); window.dispatchEvent(e); } };
-    const camera = () => { const c = window.__cam3d, size = C().ctx.battle.size ?? 12, k = { target: { x: S.cam.x + 0.5, y: 0.7, z: size - S.cam.z - 0.5 }, yaw: S.cam.yaw, pitch: S.cam.pitch, radius: S.cam.r, fov: c.camera.fov }; c.fly([{ ...k, at: 0 }, { ...k, at: 100000 }]); };
-    const battleScene = () => C().game.scene.getScene('Battle');
-    let uiShown = true;
-    async function stage() {
-      ready(false); say.textContent = 'Ставлю сцену «' + S.name + '»…';
-      const c = C();
-      c.actions.debugState.schemaBattles = false; c.ctx.game.viewMode = '3d';
-      window.__cam3d = undefined;
-      if (!c.actions.playtestField(c.ctx, S.theme, S.layout)) throw new Error('сцена не встала');
-      const b = c.ctx.battle;
-      for (const u of b.units) { u.atb = u.kind === 'player' ? 1 : 0; if (u.kind === 'player') { u.stats.initiative = 30; u.stats.hp = u.hp = 30; } else u.stats.initiative = 1; }
-      c.go('Battle'); uiShown = true;
-      const hero = b.units.find((u) => u.kind === 'player');
-      await until(() => window.__cam3d && b.turn.activeId === hero.id && battleScene().botActor());
-      hero.actions.moveLeft = 0;
-      await sleep(600);
-      if (uiShown) { key('h', 'KeyH', 72); uiShown = false; }
-      camera(); await sleep(1200);
-      const g = view(); say.textContent = 'Готово: «' + S.name + '», кадр ' + g.width + '×' + g.height + '.'; ready(true);
-    }
-    /** The 3D canvas: the one under Phaser's (the biggest that is not Phaser's own). */
+    const until = async (f, ms = 600000) => { const end = Date.now() + ms; while (Date.now() < end) { let v; try { v = f(); } catch { v = null; } if (v) return v; await sleep(80); } throw new Error('игра не ответила'); };
+    const C = () => window.__colosseum, battle = () => C().game.scene.getScene('Battle');
+    const pressH = () => { for (const type of ['keydown', 'keyup']) { const e = new KeyboardEvent(type, { key: 'h', code: 'KeyH', bubbles: true }); Object.defineProperty(e, 'keyCode', { value: 72 }); Object.defineProperty(e, 'which', { value: 72 }); window.dispatchEvent(e); } };
+    const camera = () => { const c = window.__cam3d, size = C().ctx.battle.size ?? 12, fov = c.camera.fov;
+      const keys = S.fly ?? (S.cam ? [{ ...S.cam, y: 0.7, at: 0 }, { ...S.cam, y: 0.7, at: 100000 }] : null);
+      if (keys) c.fly(keys.map((k) => ({ at: k.at, target: { x: k.x + 0.5, y: k.y, z: size - k.z - 0.5 }, yaw: k.yaw, pitch: k.pitch, radius: k.r, fov }))); };
+    /** The 3D canvas: the biggest one that is not Phaser's own. */
     const view = () => [...document.querySelectorAll('canvas')].filter((x) => x !== C().game.canvas).sort((a, b) => b.width * b.height - a.width * a.height)[0];
+    const hero = () => C().ctx.battle.units.find((u) => u.kind === 'player');
+    const save = (blob, ext) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'сцена-' + scene + '-' + Date.now() + '.' + ext; a.click(); window.__filmed = blob.size; };
+    function open() {
+      const c = C();
+      c.actions.debugState.schemaBattles = false; c.ctx.game.viewMode = '3d'; window.__cam3d = undefined;
+      let ok;
+      if (S.live === 'boss') { c.actions.playtestBattle(c.ctx, 'city', 'standard'); ok = c.actions.teleportToBoss(c.ctx); }
+      else if (S.tale) ok = c.actions.playtestTale(c.ctx, S.tale, 'standard');
+      else ok = c.actions.playtestField(c.ctx, 'city', S.layout);
+      if (!ok) throw new Error('сцена не встала');
+      const b = c.ctx.battle, h = hero();
+      if (S.layout) { for (const u of b.units) { u.atb = u === h ? 1 : 0; u.stats.initiative = u === h ? 30 : 0.01; } h.stats.hp = h.hp = 30; h.traits.kickLevel = 4; for (const id of S.give ?? []) if (!h.abilities.includes(id)) h.abilities.push(id); }
+      c.go('Battle');
+    }
+    async function stage() {
+      ready(false); busy(true);
+      if (S.live) { say.textContent = '«' + S.name + '»: запись начнётся вместе со сценой.'; go.disabled = dry.disabled = false; go.style.opacity = dry.style.opacity = 1; return; }
+      say.textContent = 'Ставлю сцену «' + S.name + '»…';
+      open();
+      const b = C().ctx.battle;
+      await until(() => window.__cam3d && b.turn.activeId && (S.tale || (b.turn.activeId === hero().id && battle().botActor())));
+      if (S.layout) hero().actions.moveLeft = 0;
+      await sleep(600);
+      if (!S.ui) pressH();
+      camera(); await sleep(1200);
+      const g = view(); say.textContent = 'Готово: «' + S.name + '», кадр ' + g.width + '×' + g.height + '.'; ready(true); busy(false);
+    }
     async function play(rec) {
-      ready(false); camera();
+      ready(false); busy(true);
+      if (S.live) { say.textContent = 'Гружу чемпиона…'; open(); await until(() => window.__cam3d && view()); } else camera();
       let mr = null; const parts = [];
       if (rec) {
         const type = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
@@ -64,26 +109,40 @@
         mr.ondataavailable = (e) => e.data.size && parts.push(e.data); mr.start(500);
       }
       say.textContent = rec ? 'Пишу…' : 'Играю…';
-      await sleep(1500);
-      const b = C().ctx.battle, hero = b.units.find((u) => u.kind === 'player');
-      const ok = battleScene().botIssue({ kind: 'kick', unitId: hero.id, target: S.kick });
-      const before = b.units.map((u) => u.hp + ',' + u.pos.x + ',' + u.pos.y).join();
-      if (ok) await until(() => b.units.map((u) => u.hp + ',' + u.pos.x + ',' + u.pos.y).join() !== before || b.objects.some((o) => /flames/.test(o.defId)), 60000).catch(() => {});
-      await sleep(4500);
-      if (mr) {
-        await new Promise((r) => { mr.onstop = r; mr.stop(); });
-        const blob = new Blob(parts, { type: 'video/webm' }), a = document.createElement('a');
-        a.href = URL.createObjectURL(blob); a.download = 'сцена-' + scene + '-' + Date.now() + '.webm'; a.click(); window.__filmed = blob.size;
-      }
-      say.textContent = !ok ? 'Пинок не прошёл: нажмите «Поставить заново».' : rec ? 'Видео скачано. Ещё дубль — «Поставить заново».' : 'Ещё раз — «Поставить заново».';
+      const b = C().ctx.battle, t0 = Date.now(); let ok = true;
+      if (S.steps?.length) {
+        await sleep(1200);
+        for (const s of S.steps) {
+          await until(() => battle().botActor() && b.pending.length === 0, 90000);
+          const seen = () => b.units.map((u) => [u.hp, u.pos.x, u.pos.y]).join() + b.objects.map((o) => o.defId + o.alive + o.pos.x + o.pos.y).join();
+          const before = seen();
+          b.pending.push({ unitId: hero().id, ...s });
+          ok = await until(() => seen() !== before, 90000).then(() => true, () => false) && ok;
+        }
+        await sleep(S.len);
+      } else while (Date.now() - t0 < S.len) { if (S.auto && b.turn.activeId === hero()?.id && battle().botActor() && !b.pending.length) b.pending.push({ kind: 'endTurn', unitId: hero().id }); await sleep(200); }
+      if (mr) { await new Promise((r) => { mr.onstop = r; mr.stop(); }); save(new Blob(parts, { type: 'video/webm' }), 'webm'); }
+      say.textContent = !ok ? 'Приём не прошёл: нажмите «Поставить заново».' : rec ? 'Видео скачано. Ещё дубль — «Поставить заново».' : 'Ещё раз — «Поставить заново».';
+      pic.disabled = false; pic.style.opacity = 1; busy(false);
+    }
+    /** Both canvases right after the game drew them (their buffers live till the end of the frame). */
+    function shot() {
+      return new Promise((done, fail) => requestAnimationFrame(() => {
+        const g = view(), c = document.createElement('canvas'), x = c.getContext('2d'), p = C().game.canvas;
+        const pr = p.getBoundingClientRect(), gr = g.getBoundingClientRect(), k = g.width / gr.width;
+        c.width = Math.round(pr.width * k); c.height = Math.round(pr.height * k);
+        x.drawImage(g, (gr.left - pr.left) * k, (gr.top - pr.top) * k, gr.width * k, gr.height * k);
+        if (S.ui) x.drawImage(p, 0, 0, c.width, c.height);
+        c.toBlob((b) => { if (!b) return fail(new Error('пустой кадр')); save(b, 'png'); window.__shot = c.toDataURL('image/jpeg', 0.6); say.textContent = 'Скриншот скачан: ' + c.width + '×' + c.height + '.'; done(); });
+      }));
     }
     addEventListener('DOMContentLoaded', async () => {
-      document.body.append(bar); ready(false);
+      document.body.append(bar); ready(false); busy(true);
       try { await until(() => C()?.ctx && C().activeScenes().some((x) => /menu/i.test(x))); await sleep(500); await stage(); }
       catch (e) { say.textContent = 'Не получилось: ' + e.message + '. Обновите страницу.'; }
     });
   };
-  const inject = '<script>(' + setup.toString() + ')(' + JSON.stringify(GAME) + ',' + JSON.stringify(scene) + ',' + gfx + ')<\/script>';
+  const inject = '<script>(' + setup.toString() + ')(' + JSON.stringify(SCENES[scene]) + ',' + JSON.stringify(scene) + ',' + gfx + ')<\/script>';
   const base = /<base /i.test(html) ? '' : '<base href="' + GAME + '">';
   document.open(); document.write(html.replace(/<head>/i, () => '<head>' + base + inject)); document.close();
 })();
