@@ -254,7 +254,12 @@ if (!SCENES[scene] && scene !== 'all') {
       await enc.flush(); enc.close(); mux.finalize();
       return { blob: new Blob([target.buffer], { type: 'video/mp4' }), n, ok };
     }
-    let roll = false;
+    let roll = false, kept = null;
+    /** Ссылка на снятый файл остаётся внизу страницы: скачать ещё раз, если браузер не спросил или не разрешил. */
+    const keep = (blob, file, title) => {
+      if (!kept) { kept = document.createElement('div'); kept.style.cssText = 'flex-basis:100%;text-align:center;line-height:1.7'; kept.textContent = 'Файл не скачался? Нажмите на его название: '; bar.append(kept); }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file; a.textContent = title; a.style.cssText = 'color:#f0d890;margin:0 8px'; kept.append(a);
+    };
     async function film60(list) {
       if (!window.VideoEncoder) throw new Error('нужен свежий Chrome');
       for (const b of [go, dry, pic, again, hq]) { b.disabled = true; b.style.opacity = 0.4; }
@@ -265,7 +270,8 @@ if (!SCENES[scene] && scene !== 'all') {
         for (const b of [go, dry, pic, again, hq]) { b.disabled = true; b.style.opacity = 0.4; }
         const r = await shoot(() => play(false, true), (n, ms) => { say.textContent = 'Снимаю ' + tell0 + ', ' + (n / FPS).toFixed(1) + ' с видео, ' + Math.round(ms) + ' мс на кадр. Не закрывайте и не сворачивайте вкладку.'; });
         if (!r.ok) bad.push(S.name);
-        save(r.blob, 'mp4', String(i + 1).padStart(2, '0') + '-' + scene + '-1080p60'); files.push(r.n); await K.wait(1200);
+        const name = String(i + 1).padStart(2, '0') + '-' + scene + '-1080p60';
+        save(r.blob, 'mp4', name); keep(r.blob, name + '.mp4', S.name); files.push(r.n); await K.wait(1200);
       }
       window.__done = files; for (const b of [again]) { b.disabled = false; b.style.opacity = 1; }
       say.textContent = 'Готово, скачано файлов: ' + files.length + '.' + (bad.length ? ' Приём не прошёл: ' + bad.join(', ') + '.' : '');
