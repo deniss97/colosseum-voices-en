@@ -10,7 +10,7 @@ li{margin:4px 0}
 </style></head><body><main id="menu" hidden>
 <h1>Сцены для съёмки</h1>
 <p>Откройте страницу в Chrome на компьютере с видеокартой, на весь экран (F11). Если тормозит, выберите графику проще.</p>
-<ol><li>Выберите сцену и подождите, пока внизу появится «Готово».</li><li>Нажмите «Сыграть и записать»: файл скачается сам. Или «Сохранить скриншот».</li><li>«Поставить заново» — новый дубль.</li></ol>
+<ol><li>Выберите сцену и подождите, пока внизу появится «Готово».</li><li>Лучшее качество: своя программа записи экрана и кнопка «Сыграть для своей записи». Панель и курсор спрячутся сами. Запасной путь — «Сыграть и записать»: файл скачается сам, но хуже качеством.</li><li>«Поставить заново» — новый дубль.</li></ol>
 <p>Ваши сохранения игры страница не читает и не меняет. Звука в записи нет, его добавим при монтаже.</p>
 <h2>Для первого видео</h2><div class="grid" id="g-video"></div>
 <h2>Для статьи на DTF</h2><div class="grid" id="g-dtf"></div>
@@ -74,8 +74,8 @@ if (!SCENES[scene]) {
     bar.id = 'film-bar';
     bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99;display:flex;gap:10px;align-items:center;justify-content:center;padding:10px;background:rgba(10,4,4,.85);color:#e8d3a0;font:16px Georgia,serif;flex-wrap:wrap';
     const say = document.createElement('span'); say.textContent = 'Гружу сцену «' + S.name + '»…';
-    const btn = (text, f) => { const b = document.createElement('button'); b.textContent = text; b.style.cssText = 'font:16px Georgia,serif;padding:8px 14px;background:#3a0c08;color:#f0d890;border:1px solid #d8b46a;cursor:pointer'; b.onclick = () => { b.blur(); Promise.resolve(f()).catch((e) => { say.textContent = 'Не получилось: ' + e.message + '. Нажмите «Поставить заново».'; again.disabled = false; again.style.opacity = 1; }); }; return b; };
-    const go = btn('Сыграть и записать', () => play(true)), dry = btn('Только сыграть', () => play(false)), pic = btn('Сохранить скриншот', () => shot()), again = btn('Поставить заново', () => stage());
+    const btn = (text, f) => { const b = document.createElement('button'); b.textContent = text; b.style.cssText = 'font:16px Georgia,serif;padding:8px 14px;background:#3a0c08;color:#f0d890;border:1px solid #d8b46a;cursor:pointer'; b.onclick = () => { b.blur(); Promise.resolve(f()).catch((e) => { bar.style.display = 'flex'; document.documentElement.style.cursor = ''; say.textContent = 'Не получилось: ' + e.message + '. Нажмите «Поставить заново».'; again.disabled = false; again.style.opacity = 1; }); }; return b; };
+    const go = btn('Сыграть и записать', () => play(true)), dry = btn('Сыграть для своей записи', () => play(false)), pic = btn('Сохранить скриншот', () => shot()), again = btn('Поставить заново', () => stage());
     const menu = btn('Все сцены', () => { location.href = location.pathname + '?g=' + tag; });
     const ready = (on) => [go, dry, pic].forEach((b) => { b.disabled = !on; b.style.opacity = on ? 1 : 0.4; });
     const busy = (on) => { again.disabled = on; again.style.opacity = on ? 0.4 : 1; };
@@ -120,11 +120,13 @@ if (!SCENES[scene]) {
     }
     async function play(rec) {
       ready(false); busy(true);
+      // съёмка своей программой: отсчёт, потом ни панели, ни курсора до конца сцены
+      if (!rec) { for (let i = 3; i; i--) { say.textContent = 'Включайте свою запись. Начинаю через ' + i + '…'; await sleep(1000); } bar.style.display = 'none'; document.documentElement.style.cursor = 'none'; for (const c of document.querySelectorAll('canvas')) c.style.cursor = 'none'; }
       if (S.live) { say.textContent = 'Гружу чемпиона…'; open(); await until(() => window.__cam3d && view()); } else camera();
       let mr = null; const parts = [];
       if (rec) {
-        const type = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
-        mr = new MediaRecorder(view().captureStream(60), { mimeType: type, videoBitsPerSecond: 40000000 });
+        const type = ['video/mp4;codecs=avc1.640034', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
+        mr = new MediaRecorder(view().captureStream(60), { mimeType: type, videoBitsPerSecond: 60000000 });
         mr.ondataavailable = (e) => e.data.size && parts.push(e.data); mr.start(500);
       }
       say.textContent = rec ? 'Пишу…' : 'Играю…';
@@ -140,7 +142,9 @@ if (!SCENES[scene]) {
         }
         await sleep(S.len);
       } else while (Date.now() - t0 < S.len) { if (S.auto && b.turn.activeId === hero()?.id && battle().botActor() && !b.pending.length) b.pending.push({ kind: 'endTurn', unitId: hero().id }); await sleep(200); }
-      if (mr) { await new Promise((r) => { mr.onstop = r; mr.stop(); }); save(new Blob(parts, { type: 'video/webm' }), 'webm'); }
+      if (mr) { await new Promise((r) => { mr.onstop = r; mr.stop(); }); const mp4 = mr.mimeType.startsWith('video/mp4'); save(new Blob(parts, { type: mp4 ? 'video/mp4' : 'video/webm' }), mp4 ? 'mp4' : 'webm'); }
+      if (!rec) await sleep(1000);
+      bar.style.display = 'flex'; document.documentElement.style.cursor = ''; for (const c of document.querySelectorAll('canvas')) c.style.cursor = '';
       say.textContent = !ok ? 'Приём не прошёл: нажмите «Поставить заново».' : rec ? 'Видео скачано. Ещё дубль — «Поставить заново».' : 'Ещё раз — «Поставить заново».';
       pic.disabled = false; pic.style.opacity = 1; busy(false);
     }
