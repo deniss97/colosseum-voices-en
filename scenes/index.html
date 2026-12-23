@@ -9,7 +9,7 @@ a.card:hover,a.card:focus{border-color:#f0d890;background:rgba(70,18,10,.7)}a.ca
 li{margin:4px 0}
 </style></head><body><main id="menu" hidden>
 <h1>Сцены для съёмки</h1>
-<p>Откройте страницу в Chrome на компьютере с видеокартой, на весь экран (F11). Графика стоит «Ультра».</p>
+<p>Откройте страницу в Chrome на компьютере с видеокартой, на весь экран (F11). Если тормозит, выберите графику проще.</p>
 <ol><li>Выберите сцену и подождите, пока внизу появится «Готово».</li><li>Нажмите «Сыграть и записать»: файл скачается сам. Или «Сохранить скриншот».</li><li>«Поставить заново» — новый дубль.</li></ol>
 <p>Ваши сохранения игры страница не читает и не меняет. Звука в записи нет, его добавим при монтаже.</p>
 <h2>Для первого видео</h2><div class="grid" id="g-video"></div>
@@ -53,14 +53,20 @@ for (const k in SCENES) if (SCENES[k].same) SCENES[k] = { ...SCENES[SCENES[k].sa
 const q = new URLSearchParams(location.search), scene = q.get('s');
 if (!SCENES[scene]) {
   document.getElementById('menu').hidden = false;
-  for (const k in SCENES) { const a = document.createElement('a'); a.className = 'card'; a.href = '?s=' + k; const b = document.createElement('b'), i = document.createElement('i'); b.textContent = SCENES[k].name; i.textContent = SCENES[k].note; a.append(b, i); document.getElementById('g-' + SCENES[k].g).append(a); }
+  const G = /^[0-3f]$/.test(q.get('g') ?? '') ? q.get('g') : '3', row = document.createElement('p');
+  row.append('Графика: ');
+  for (const [g, name] of [['3', 'Ультра'], ['1', 'Средняя'], ['0', 'Низкая'], ['f', 'Самая быстрая']]) { const a = document.createElement('a'); a.href = '?g=' + g; a.textContent = name; a.style.cssText = 'margin:0 14px 0 6px;color:' + (g === G ? '#fff;font-weight:bold;text-decoration:none' : '#d8b46a'); row.append(a); }
+  const h = document.querySelector('#menu h1'); if (h) h.after(row); else document.getElementById('menu').prepend(row);
+  for (const k in SCENES) { const a = document.createElement('a'); a.className = 'card'; a.href = '?s=' + k + '&g=' + G; const b = document.createElement('b'), i = document.createElement('i'); b.textContent = SCENES[k].name; i.textContent = SCENES[k].note; a.append(b, i); document.getElementById('g-' + SCENES[k].g).append(a); }
 } else (async () => {
   document.getElementById('wait').hidden = false;
   const GAME = location.hostname.endsWith('github.io') ? '/colosseum-fpt/' : '/';
-  const gfx = /^[0-3]$/.test(q.get('g') ?? '') ? Number(q.get('g')) : 3;
-  history.replaceState(null, '', location.pathname + '?s=' + scene + '&g=' + gfx + '&nosplash&seed=42');
+  // «f» — самая быстрая: низкая графика и 0.6 точки экрана (игра берёт плотность из devicePixelRatio)
+  const fast = q.get('g') === 'f', gfx = fast ? 0 : /^[0-3]$/.test(q.get('g') ?? '') ? Number(q.get('g')) : 3, tag = fast ? 'f' : String(gfx);
+  history.replaceState(null, '', location.pathname + '?s=' + scene + '&g=' + tag + '&nosplash&seed=42');
   const html = await (await fetch(GAME)).text();
-  const setup = function (S, scene, gfx) {
+  const setup = function (S, scene, gfx, tag) {
+    if (tag === 'f') Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => 0.6 });
     const mem = new Map([['colosseum.prefs', JSON.stringify({ graphics: gfx })]]);
     const store = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => void mem.set(k, String(v)), removeItem: (k) => void mem.delete(k), clear: () => mem.clear(), key: (i) => [...mem.keys()][i] ?? null, get length() { return mem.size; } };
     Object.defineProperty(window, 'localStorage', { configurable: true, value: store });
@@ -70,7 +76,7 @@ if (!SCENES[scene]) {
     const say = document.createElement('span'); say.textContent = 'Гружу сцену «' + S.name + '»…';
     const btn = (text, f) => { const b = document.createElement('button'); b.textContent = text; b.style.cssText = 'font:16px Georgia,serif;padding:8px 14px;background:#3a0c08;color:#f0d890;border:1px solid #d8b46a;cursor:pointer'; b.onclick = () => { b.blur(); Promise.resolve(f()).catch((e) => { say.textContent = 'Не получилось: ' + e.message + '. Нажмите «Поставить заново».'; again.disabled = false; again.style.opacity = 1; }); }; return b; };
     const go = btn('Сыграть и записать', () => play(true)), dry = btn('Только сыграть', () => play(false)), pic = btn('Сохранить скриншот', () => shot()), again = btn('Поставить заново', () => stage());
-    const menu = btn('Все сцены', () => { location.href = location.pathname; });
+    const menu = btn('Все сцены', () => { location.href = location.pathname + '?g=' + tag; });
     const ready = (on) => [go, dry, pic].forEach((b) => { b.disabled = !on; b.style.opacity = on ? 1 : 0.4; });
     const busy = (on) => { again.disabled = on; again.style.opacity = on ? 0.4 : 1; };
     bar.append(say, go, dry, pic, again, menu);
@@ -155,7 +161,7 @@ if (!SCENES[scene]) {
       catch (e) { say.textContent = 'Не получилось: ' + e.message + '. Обновите страницу.'; }
     });
   };
-  const inject = '<script>(' + setup.toString() + ')(' + JSON.stringify(SCENES[scene]) + ',' + JSON.stringify(scene) + ',' + gfx + ')<\/script>';
+  const inject = '<script>(' + setup.toString() + ')(' + JSON.stringify(SCENES[scene]) + ',' + JSON.stringify(scene) + ',' + gfx + ',' + JSON.stringify(tag) + ')<\/script>';
   const base = /<base /i.test(html) ? '' : '<base href="' + GAME + '">';
   document.open(); document.write(html.replace(/<head>/i, () => '<head>' + base + inject)); document.close();
 })();
