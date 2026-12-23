@@ -18,7 +18,18 @@ li{margin:4px 0}
 <script>
 /* Staged scenes for filming (2026-12-23). Loads the live game's own page into this one, with the saves kept in memory
    only: the player's real saves and settings in this browser are never read or written. */
+const HILL = [];
+for (const y of [7, 8]) for (const x of [4, 5, 6]) HILL.push(['peak', x, y]);
+for (const x of [4, 5, 6]) HILL.push(['slope', x, 6], ['slope', x, 9]);
+for (const y of [7, 8]) HILL.push(['slope', 3, y], ['slope', 7, y]);
+for (let y = 3; y <= 5; y++) for (let x = 2; x <= 8; x++) HILL.push(['puddle_water', x, y]);
+for (const x of [2, 3, 7, 8]) HILL.push(['puddle_water', x, 6]);
 const SCENES = {
+  hill: { g: 'video', name: 'Герой на холме', note: 'Идея Кирилла: пролёт, пинок с холма, молния убивает всех, второй пролёт', len: 8500, lead: 4300, theme: 'mountains', lift: 0.6, foeHp: 5, kick: 2,
+    layout: { hero: { x: 5, y: 7 }, foes: [{ x: 5, y: 6 }], objects: HILL.map(([object, x, y]) => ({ object, pos: { x, y } })) }, give: ['lightning'],
+    crowd: [['arena_veteran', 5, 6], ['archer', 3, 4], ['arena_hoplomachus', 7, 4], ['berserker', 2, 5], ['boarder', 8, 5], ['arena_highwayman', 6, 3], ['assassin', 4, 3], ['city_brawler', 3, 6], ['swordsman', 7, 6], ['swordsman', 0, 0, 99]],
+    steps: [{ kind: 'kick', target: { x: 5, y: 6 } }, { kind: 'ability', abilityId: 'lightning', target: { x: 5, y: 4 } }],
+    fly: [{ at: 0, x: 5, y: 1.3, z: 5.6, r: 8, yaw: 72, pitch: 14 }, { at: 4.4, x: 5, y: 1.4, z: 5.8, r: 6.6, yaw: 112, pitch: 6 }, { at: 9.5, x: 5, y: 1.4, z: 5.6, r: 6.8, yaw: 120, pitch: 7 }, { at: 16, x: 5, y: 1.9, z: 6.6, r: 6.4, yaw: 158, pitch: 4 }, { at: 200, x: 5, y: 1.9, z: 6.6, r: 6.4, yaw: 158, pitch: 4 }] },
   powder: { g: 'video', name: 'Пинок в порох', note: '0–4 с: враг летит на бочку с порохом, взрыв', len: 4500,
     layout: { hero: { x: 5, y: 7 }, foes: [{ x: 5, y: 6 }, { x: 4, y: 3 }], objects: [{ object: 'powder_keg', pos: { x: 5, y: 4 } }] },
     steps: [{ kind: 'kick', target: { x: 5, y: 6 } }], cam: { x: 5, z: 5, r: 6.2, yaw: 62, pitch: 12 } },
@@ -80,10 +91,11 @@ if (!SCENES[scene]) {
       let ok;
       if (S.live === 'boss') { c.actions.playtestBattle(c.ctx, 'city', 'standard'); ok = c.actions.teleportToBoss(c.ctx); }
       else if (S.tale) ok = c.actions.playtestTale(c.ctx, S.tale, 'standard');
-      else ok = c.actions.playtestField(c.ctx, 'city', S.layout);
+      else ok = c.actions.playtestField(c.ctx, S.theme ?? 'city', S.layout);
       if (!ok) throw new Error('сцена не встала');
       const b = c.ctx.battle, h = hero();
-      if (S.layout) { for (const u of b.units) { u.atb = u === h ? 1 : 0; u.stats.initiative = u === h ? 30 : 0.01; } h.stats.hp = h.hp = 30; h.traits.kickLevel = 4; for (const id of S.give ?? []) if (!h.abilities.includes(id)) h.abilities.push(id); }
+      if (S.crowd) { const f = b.units.find((u) => u !== h); S.crowd.forEach(([d, x, y, hp], i) => { const u = i ? structuredClone(f) : f; if (i) { u.id = 'x' + i; b.units.push(u); } u.defId = d; u.nameKey = 'enemy.' + d + '.name'; u.pos = { x, y }; u.hp = u.stats.hp = hp ?? S.foeHp; }); }
+      if (S.layout) { for (const u of b.units) { u.atb = u === h ? 1 : 0; u.stats.initiative = u === h ? 30 : 0.01; } h.stats.hp = h.hp = 30; h.traits.kickLevel = S.kick ?? 4; for (const id of S.give ?? []) if (!h.abilities.includes(id)) h.abilities.push(id); }
       c.go('Battle');
     }
     async function stage() {
@@ -91,6 +103,7 @@ if (!SCENES[scene]) {
       if (S.live) { say.textContent = '«' + S.name + '»: запись начнётся вместе со сценой.'; go.disabled = dry.disabled = false; go.style.opacity = dry.style.opacity = 1; return; }
       say.textContent = 'Ставлю сцену «' + S.name + '»…';
       open();
+      if (S.lift && window.__view3d?.HEIGHT_STEP_LIFT !== S.lift) { await until(() => window.__cam3d && window.__view3d); window.__view3d.HEIGHT_STEP_LIFT = S.lift; await sleep(300); open(); }
       const b = C().ctx.battle;
       await until(() => window.__cam3d && b.turn.activeId && (S.tale || (b.turn.activeId === hero().id && battle().botActor())));
       if (S.layout) hero().actions.moveLeft = 0;
@@ -111,7 +124,7 @@ if (!SCENES[scene]) {
       say.textContent = rec ? 'Пишу…' : 'Играю…';
       const b = C().ctx.battle, t0 = Date.now(); let ok = true;
       if (S.steps?.length) {
-        await sleep(1200);
+        await sleep(S.lead ?? 1200);
         for (const s of S.steps) {
           await until(() => battle().botActor() && b.pending.length === 0, 90000);
           const seen = () => b.units.map((u) => [u.hp, u.pos.x, u.pos.y]).join() + b.objects.map((o) => o.defId + o.alive + o.pos.x + o.pos.y).join();
