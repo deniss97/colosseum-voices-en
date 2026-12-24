@@ -25,7 +25,7 @@ for (const y of [7, 8]) HILL.push(['slope', 3, y], ['slope', 7, y]);
 for (let y = 3; y <= 5; y++) for (let x = 2; x <= 8; x++) HILL.push(['puddle_water', x, y]);
 for (const x of [2, 3, 7, 8]) HILL.push(['puddle_water', x, 6]);
 const SCENES = {
-  hill: { g: 'video', name: 'Герой на холме', note: 'Идея Кирилла: пролёт, пинок с холма, молния убивает всех, второй пролёт', len: 8500, lead: 4300, theme: 'mountains', pool: true, lift: 0.6, foeHp: 5, kick: 2,
+  hill: { g: 'video', name: 'Герой на холме', note: 'Идея Кирилла: пролёт, пинок с холма, молния убивает всех, второй пролёт', len: 8500, lead: 4300, theme: 'mountains', lift: 0.6, foeHp: 5, kick: 2,
     layout: { hero: { x: 5, y: 7 }, foes: [{ x: 5, y: 6 }], objects: HILL.map(([object, x, y]) => ({ object, pos: { x, y } })) }, give: ['lightning'],
     crowd: [['arena_veteran', 5, 6], ['archer', 3, 4], ['arena_hoplomachus', 7, 4], ['berserker', 2, 5], ['boarder', 8, 5], ['arena_highwayman', 6, 3], ['assassin', 4, 3], ['city_brawler', 3, 6], ['swordsman', 7, 6], ['swordsman', 0, 0, 99]],
     steps: [{ kind: 'kick', target: { x: 5, y: 6 } }, { kind: 'ability', abilityId: 'lightning', target: { x: 5, y: 4 } }],
@@ -42,7 +42,7 @@ const SCENES = {
   sun: { g: 'video', name: 'Чёрное солнце', note: '14–28 с: медленный подъём от арены к небу', len: 13000,
     layout: { hero: { x: 5, y: 8 }, foes: [{ x: 5, y: 2 }], objects: [] }, steps: [],
     fly: [{ at: 0, x: 5.5, y: 1.2, z: 6, r: 9, yaw: 10, pitch: 10 }, { at: 3, x: 5.5, y: 2.6, z: 5.8, r: 10, yaw: -6, pitch: 4 }, { at: 11.5, x: 5.5, y: 15, z: 5.5, r: 11, yaw: -20, pitch: -8 }, { at: 200, x: 5.5, y: 15, z: 5.5, r: 11, yaw: -20, pitch: -8 }] },
-  champion: { g: 'video', name: 'Выход чемпиона', note: '4–14 с: облёт и поклон Аксиона; запись идёт с загрузки', len: 11000, live: 'boss' },
+  champion: { g: 'video', name: 'Выход чемпиона', note: '4–14 с: облёт и поклон Аксиона', len: 11500, boss: true },
   village: { g: 'dtf', name: 'Две армии у деревни', note: 'ГИФКА 2: бой, в котором все солдаты ходят сами', len: 16000, tale: 'tale_great_battle', auto: true,
     fly: [{ at: 0, x: 8, y: 0.8, z: 6.5, r: 13, yaw: 25, pitch: 26 }, { at: 16, x: 8, y: 0.8, z: 6.5, r: 11, yaw: 70, pitch: 22 }, { at: 200, x: 8, y: 0.8, z: 6.5, r: 11, yaw: 70, pitch: 22 }] },
   powder_top: { g: 'dtf', name: 'Пинок в порох, вид 3/4', note: 'ГИФКА 1: видно клетки и расстановку', len: 4000, same: 'powder', cam: { x: 5, z: 5, r: 8, yaw: 35, pitch: 34 } },
@@ -144,7 +144,7 @@ if (!SCENES[scene] && scene !== 'all') {
       const c = C();
       c.actions.debugState.schemaBattles = false; c.ctx.game.viewMode = '3d'; window.__cam3d = undefined;
       let ok;
-      if (S.live === 'boss') { c.actions.playtestBattle(c.ctx, 'city', 'standard'); ok = c.actions.teleportToBoss(c.ctx); }
+      if (S.boss) { c.actions.playtestBattle(c.ctx, 'city', 'standard'); ok = c.actions.teleportToBoss(c.ctx); }
       else if (S.tale) ok = c.actions.playtestTale(c.ctx, S.tale, 'standard');
       else ok = c.actions.playtestField(c.ctx, S.theme ?? 'city', S.layout);
       if (!ok) throw new Error('сцена не встала');
@@ -199,7 +199,7 @@ if (!SCENES[scene] && scene !== 'all') {
       if (S.ui) return;
       if (!sc.__wet) { sc.__wet = true; sc.onBeforeRenderObservable.add(() => { try { water(sc); } catch (e) { console.error(e); } }); }
       for (const m of sc.meshes) {
-        if (/^(mark_|turnRing)/.test(m.name)) { m.layerMask = 0; continue; }
+        if (/^(mark_|turnRing|frame|ring)/i.test(m.name) || /^(mark|frame).*(hover|goal|guide|aim)|^(hover|goal|guide)/i.test(m.material?.name ?? '')) { m.layerMask = 0; continue; }
         if (S.dry && (m.name === 'puddle' || (m.name === 'spark' && wasWater(m)))) { m.layerMask = 0; continue; }
         if (m.name !== 'puddle' || !m.material || m.metadata?.film || isWater(m)) continue;
         m.metadata = { ...(m.metadata ?? {}), film: true }; m.scaling.x *= 1.62; m.scaling.y *= 1.62;
@@ -217,10 +217,10 @@ if (!SCENES[scene] && scene !== 'all') {
       lift0 ??= window.__view3d?.HEIGHT_STEP_LIFT;
       if (S.lift && window.__view3d?.HEIGHT_STEP_LIFT !== S.lift) { await until(() => window.__cam3d && window.__view3d); window.__view3d.HEIGHT_STEP_LIFT = S.lift; await sleep(300); open(); }
       const b = C().ctx.battle;
-      await until(() => window.__cam3d && b.turn.activeId && (S.tale || (b.turn.activeId === hero().id && battle().botActor())));
+      await until(() => window.__cam3d && b.turn.activeId && (S.tale || S.boss || (b.turn.activeId === hero().id && battle().botActor())));
       if (S.layout) hero().actions.moveLeft = 0;
       await sleep(600);
-      await until(() => !battle().splash); hidAt = -99; clean();
+      await until(() => !battle().splash && !battle().intro?.active); hidAt = -99; clean();
       camera(); film(); await sleep(1200);
       const g = view(); say.textContent = 'Готово: «' + S.name + '», кадр ' + g.width + '×' + g.height + '.'; ready(true); busy(false);
     }
@@ -228,7 +228,7 @@ if (!SCENES[scene] && scene !== 'all') {
       ready(false); busy(true);
       // съёмка своей программой: отсчёт, потом ни панели, ни курсора до конца сцены
       if (!rec) { if (!inReel) for (let i = 3; i; i--) { say.textContent = 'Включайте свою запись. Начинаю через ' + i + '…'; await sleep(1000); } if (!K.on) bar.style.display = 'none'; document.documentElement.style.cursor = K.on ? '' : 'none'; if (!K.on) for (const c of document.querySelectorAll('canvas')) c.style.cursor = 'none'; }
-      if (S.live) { say.textContent = 'Гружу чемпиона…'; open(); await until(() => window.__cam3d && view()); } else camera();
+      if (S.live) { say.textContent = 'Гружу чемпиона…'; open(); await until(() => window.__cam3d && view()); } else if (S.boss) { const v = battle().view3d, t = v.championIntro(1); setTimeout(() => v.bowChampion(), ((t?.arrive ?? 7.4) - 0.7) * 1000); } else camera();
       if (inReel) cover(null);
       if (S.live) film(); roll = true; const tidy = K.on ? 0 : setInterval(clean, 150);
       let mr = null; const parts = [];
